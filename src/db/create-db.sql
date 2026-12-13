@@ -2,7 +2,8 @@ CREATE TABLE IF NOT EXISTS searches (
     id SERIAL PRIMARY KEY,
     latitude DOUBLE PRECISION NOT NULL,
     longitude DOUBLE PRECISION NOT NULL,
-    adresse TEXT NOT NULL
+    adresse TEXT NOT NULL,
+    center_key TEXT UNIQUE
 );
 
 CREATE TABLE IF NOT EXISTS pois (
@@ -24,4 +25,15 @@ CREATE TABLE IF NOT EXISTS search_pois (
     osm_id BIGINT NOT NULL,
     PRIMARY KEY (search_id, osm_type, osm_id),
     FOREIGN KEY (osm_type, osm_id) REFERENCES pois(osm_type, osm_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS clusters (
+    search_id INT NOT NULL REFERENCES searches(id) ON DELETE CASCADE,
+    grid_latitude NUMERIC(6, 3) NOT NULL,
+    grid_longitude NUMERIC(6, 3) NOT NULL,
+    poi_count INT NOT NULL,
+    category_count INT NOT NULL,
+    latitude DOUBLE PRECISION NOT NULL,
+    longitude DOUBLE PRECISION NOT NULL,
+    PRIMARY KEY (search_id, grid_latitude, grid_longitude)
 );
