@@ -33,6 +33,37 @@ export async function findPois(searchId) {
   }));
 }
 
+// Même règle que groupPois (clusters.js), calculée par le SGBD pour une seule recherche.
+// La clé primaire de search_pois (search_id, osm_type, osm_id) garantit qu'un POI
+// n'est compté qu'une fois par recherche, et le filtre search_id isole les recherches voisines.
+export async function findClusters(searchId, categoryThreshold = 3) {
+  const result = await pool.query(
+    `SELECT ROUND(p.latitude::numeric, 3)          AS grid_latitude,
+            ROUND(p.longitude::numeric, 3)         AS grid_longitude,
+            COUNT(*)                               AS poi_count,
+            COUNT(DISTINCT NULLIF(p.category, '')) AS category_count,
+            AVG(p.latitude)                        AS latitude,
+            AVG(p.longitude)                       AS longitude
+     FROM search_pois sp
+     INNER JOIN pois p ON p.osm_type = sp.osm_type AND p.osm_id = sp.osm_id
+     WHERE sp.search_id = $1
+     GROUP BY grid_latitude, grid_longitude
+     HAVING COUNT(DISTINCT NULLIF(p.category, '')) >= $2
+     ORDER BY grid_latitude, grid_longitude;`,
+    [searchId, categoryThreshold],
+  );
+  // pg renvoie NUMERIC et COUNT (BIGINT) sous forme de chaînes.
+  return result.rows.map((row) => ({
+    id: `${row.grid_latitude}:${row.grid_longitude}`,
+    gridLatitude: Number(row.grid_latitude),
+    gridLongitude: Number(row.grid_longitude),
+    count: Number(row.poi_count),
+    categoryCount: Number(row.category_count),
+    latitude: row.latitude,
+    longitude: row.longitude,
+  }));
+}
+
 export async function savePois(pois, db = pool) {
   if (pois.length === 0) return 0;
 
